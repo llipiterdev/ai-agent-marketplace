@@ -5,7 +5,7 @@
 - **Grupo:** bjys-marketplace
 - **Integrantes:** Brayan Calderon, Julian Corredor, Yerlin Maturana, Sadane Geronimo Miguel Santiago Acevedo Virgues
 - **Caso:** marketplace
-- **Versión entregada:** rama main del repositorio
+- **Versión entregada:** etiqueta `entrega-fase1` del repositorio
 - **Fecha:** 2026-12-03
 
 ## Cómo levantar la aplicación
