@@ -2,8 +2,8 @@
 
 ## Datos del grupo
 
-- **Grupo:** <!-- PENDIENTE: identificador del grupo -->
-- **Integrantes:** Brayan Calderon, Julian Corredor, Yerlin Maturana, GeronimoAv <!-- revisar nombres completos -->
+- **Grupo:** bjys-marketplace
+- **Integrantes:** Brayan Calderon, Julian Corredor, Yerlin Maturana, Sadane Geronimo Miguel Santiago Acevedo Virgues
 - **Caso:** marketplace
 - **Versión entregada:** rama main del repositorio
 - **Fecha:** 2026-12-03
