@@ -1,7 +1,9 @@
 """Registro, inicio y cierre de sesión."""
-import hashlib
+import re
 
 from flask import Blueprint, abort, current_app, jsonify, request, session
+
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from . import correo
 from .db import confirmar, consultar, ejecutar
@@ -10,12 +12,16 @@ from .seguridad import login_requerido, usuario_actual
 bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
 
-def hash_password(password: str) -> str:
-    return hashlib.md5(password.encode()).hexdigest()
+FORMATO_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+
+# Hash de relleno: así el ingreso tarda parecido aunque el correo no exista.
+HASH_FALSO = generate_password_hash("no-existe")
 
 
 def _datos() -> dict:
-    return request.get_json(silent=True) or request.form.to_dict()
+    # Solo se acepta JSON. Un formulario enviado desde otro sitio no puede usarlo.
+    datos = request.get_json(silent=True)
+    return datos if isinstance(datos, dict) else {}
 
 
 @bp.post("/registro")
@@ -26,19 +32,25 @@ def registro():
     password = str(datos.get("password", ""))
     rol = datos.get("rol", "")
 
-    if not nombre or not email or "@" not in email:
-        abort(400, description="Nombre y correo son obligatorios.")
-    if len(password) < 6:
-        abort(400, description="La contraseña debe tener al menos 6 caracteres.")
+    if not nombre or len(nombre) > 120 or not nombre.isprintable():
+        abort(400, description="El nombre es obligatorio (máximo 120 caracteres).")
+    if len(email) > 254 or not FORMATO_EMAIL.fullmatch(email):
+        abort(400, description="El correo no es válido.")
+    if not 8 <= len(password) <= 128:
+        abort(400, description="La contraseña debe tener entre 8 y 128 caracteres.")
+
+    # El rol se valida en el servidor: nadie puede registrarse como administrador.
+    roles = current_app.config["CASO"]["roles"]
+    if not isinstance(rol, str) or not roles.get(rol, {}).get("registro_publico"):
+        abort(400, description="Tipo de cuenta no válido.")
 
     if consultar("SELECT id FROM cuentas WHERE email = %s", (email,), uno=True):
         return jsonify(error="El correo ya está registrado."), 409
 
-    roles = current_app.config["CASO"]["roles"]
-    estado = "pendiente" if roles.get(rol, {}).get("requiere_aprobacion") else "activo"
+    estado = "pendiente" if roles[rol].get("requiere_aprobacion") else "activo"
     ejecutar(
         "INSERT INTO cuentas (nombre, email, password_hash, rol, estado) VALUES (%s, %s, %s, %s, %s)",
-        (nombre, email, hash_password(password), rol, estado),
+        (nombre, email, generate_password_hash(password), rol, estado),
     )
     confirmar()
 
@@ -57,24 +69,21 @@ def ingresar():
     email = str(datos.get("email", "")).strip().lower()
     password = str(datos.get("password", ""))
 
-    cuenta = consultar(
-        f"SELECT * FROM cuentas WHERE email = '{email}' AND password_hash = '{hash_password(password)}'",
-        uno=True,
-    )
-    if not cuenta:
+    cuenta = consultar("SELECT * FROM cuentas WHERE email = %s", (email,), uno=True)
+    guardado = cuenta["password_hash"] if cuenta else HASH_FALSO
+    if not check_password_hash(guardado, password) or not cuenta:
         return jsonify(error="Correo o contraseña incorrectos."), 401
     if cuenta["estado"] != "activo":
         return jsonify(error=f"La cuenta está en estado '{cuenta['estado']}'."), 403
 
+    # Se limpia la sesión anterior y solo se guarda el id.
+    session.clear()
     session.permanent = True
     session["id_cuenta"] = cuenta["id"]
-    session["nombre"] = cuenta["nombre"]
-    session["email"] = cuenta["email"]
-    session["rol"] = cuenta["rol"]
-    return jsonify(usuario=cuenta)
+    return jsonify(usuario=usuario_actual())
 
 
-@bp.route("/salir", methods=["GET", "POST"])
+@bp.post("/salir")
 def salir():
     session.clear()
     return jsonify(mensaje="Sesión cerrada.")

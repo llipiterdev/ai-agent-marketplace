@@ -7,12 +7,12 @@ existe, no la modifica.
 Agregue al final de main() los datos semilla de sus propios módulos
 (saldos iniciales, agentes del catálogo, métricas de ejemplo...).
 """
-import hashlib
 import os
 import sys
 import time
 
 import mysql.connector
+from werkzeug.security import generate_password_hash
 
 from .config import cargar_caso, parametros_db
 
@@ -33,14 +33,14 @@ def crear_cuenta(cursor, nombre: str, email: str, password: str, rol: str) -> bo
         return False
     cursor.execute(
         "INSERT INTO cuentas (nombre, email, password_hash, rol, estado) VALUES (%s, %s, %s, %s, 'activo')",
-        (nombre, email.lower(), hashlib.md5(password.encode()).hexdigest(), rol),
+        (nombre, email.lower(), generate_password_hash(password), rol),
     )
     return True
 
 
 def main() -> int:
     caso = cargar_caso()
-    seed_password = os.environ.get("SEED_PASSWORD", "prueba123")
+    seed_password = os.environ["SEED_PASSWORD"]
 
     conn = conectar()
     cursor = conn.cursor()
@@ -49,8 +49,8 @@ def main() -> int:
         creadas += crear_cuenta(
             cursor,
             "Administrador",
-            os.environ.get("ADMIN_EMAIL", "admin@plantilla.test"),
-            os.environ.get("ADMIN_PASSWORD", "admin123"),
+            os.environ["ADMIN_EMAIL"],
+            os.environ["ADMIN_PASSWORD"],
             "admin",
         )
         for cuenta in caso.get("cuentas_prueba", []):
