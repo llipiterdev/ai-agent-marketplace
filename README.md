@@ -4,19 +4,40 @@ Proyecto del curso Seguridad en Software. Los desarrolladores publican agentes d
 
 ## Requisitos
 
-- Docker Desktop (Windows o macOS) o Docker Engine con Compose v2 (Linux).
-- Unos 4 GB libres en disco.
+- Docker Desktop (Windows o macOS) o Docker Engine con Compose v2 (Linux o WSL).
+- Unos 4 GB libres en disco e Internet para la primera construcción.
 - Puertos 8080 y 8025 libres.
+
+No hace falta instalar Python, Node, MySQL ni un compilador de C++: todo corre dentro de Docker.
 
 ## Instalación y ejecución
 
-```bash
-# 1. Crear el archivo de variables
-cp .env.example .env              # Windows PowerShell: Copy-Item .env.example .env
+**1. Obtener el código**, de una de estas dos formas:
 
-# 2. Construir y levantar
-docker compose up --build
+```bash
+git clone https://github.com/llipiterdev/ai-agent-marketplace.git
+cd ai-agent-marketplace
 ```
+
+o descomprimir el ZIP de la entrega y entrar en la carpeta que contiene `docker-compose.yml`. El repositorio es privado: para clonarlo hay que tener acceso.
+
+**2. Encender Docker.** En Windows o macOS, abrir Docker Desktop. En Linux o WSL con Docker Engine: `sudo service docker start`.
+
+**3. Crear el archivo de variables** (trae valores de ejemplo que funcionan sin cambiar nada):
+
+```bash
+cp .env.example .env
+```
+
+En Windows PowerShell: `Copy-Item .env.example .env`
+
+**4. Construir y levantar.** La primera vez tarda varios minutos.
+
+```bash
+docker compose up --build -d
+```
+
+**5. Comprobar** con `docker compose ps -a`: `db` y `backend` deben aparecer como `healthy` y `seed` como `Exited (0)` (solo se ejecuta una vez).
 
 - Aplicación: http://localhost:8080
 - Correos que envía la aplicación: http://localhost:8025
@@ -25,11 +46,21 @@ docker compose up --build
 |---|---|
 | Ver los logs | `docker compose logs -f backend` |
 | Apagar | `docker compose down` |
-| Borrar los datos y empezar de cero | `docker compose down -v` y luego `docker compose up --build` |
+| Borrar los datos y empezar de cero | `docker compose down -v` y luego `docker compose up --build -d` |
+
+## Problemas comunes
+
+| Síntoma | Solución |
+|---|---|
+| `Cannot connect to the Docker daemon` | Docker no está encendido (paso 2) |
+| `env file ... not found` | Falta el paso 3 |
+| Un puerto está ocupado | Cambiar el número de la izquierda en `ports` dentro de `docker-compose.yml` |
+| El ingreso responde con error 429 | Hubo más de 10 intentos en un minuto; esperar un momento |
+| WSL con `networkingMode=mirrored` y Docker Engine: Windows no abre `localhost:8080` | En WSL: `sudo iptables -t nat -I PREROUTING -i loopback0 -j ACCEPT` (se repite al reiniciar WSL) |
 
 ## Cuentas de prueba
 
-Las contraseñas están en el archivo `.env`.
+Las contraseñas son las variables `ADMIN_PASSWORD` y `SEED_PASSWORD` del archivo `.env`.
 
 | Rol | Correos | Contraseña |
 |---|---|---|
