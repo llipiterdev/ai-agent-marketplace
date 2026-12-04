@@ -3,16 +3,18 @@ from functools import wraps
 
 from flask import abort, session
 
+from .db import consultar
+
 
 def usuario_actual():
+    """Lee la cuenta en cada petición: si la suspenden, pierde el acceso."""
     if "id_cuenta" not in session:
         return None
-    return {
-        "id": session["id_cuenta"],
-        "nombre": session.get("nombre"),
-        "email": session.get("email"),
-        "rol": session.get("rol"),
-    }
+    return consultar(
+        "SELECT id, nombre, email, rol FROM cuentas WHERE id = %s AND estado = 'activo'",
+        (session["id_cuenta"],),
+        uno=True,
+    )
 
 
 def login_requerido(vista):

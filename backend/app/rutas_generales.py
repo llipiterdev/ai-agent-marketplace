@@ -1,9 +1,9 @@
 """Rutas de soporte y ejemplos: salud, configuración, directorio, perfil y API externa."""
-from flask import Blueprint, abort, current_app, jsonify, request, session
+from flask import Blueprint, abort, current_app, jsonify, request
 
 from . import api_externa
 from .db import confirmar, consultar, ejecutar
-from .seguridad import login_requerido
+from .seguridad import login_requerido, usuario_actual
 
 bp = Blueprint("general", __name__, url_prefix="/api")
 
@@ -21,27 +21,42 @@ def config_publica():
         caso=caso["clave"],
         nombre=caso["nombre"],
         roles=caso["roles"],
-        api_externa=current_app.config["EXTERNAL_API_BASE_URL"],
     )
 
 
 # ----------------------------------------------------------------- Directorio
 @bp.get("/directorio")
 def directorio():
-    """Busca cuentas activas por nombre. Ejemplo para el directorio o catálogo del caso."""
-    termino = request.args.get("q", "")
+    """Busca cuentas activas por nombre."""
+    termino = request.args.get("q", "")[:120]
     resultados = consultar(
-        "SELECT id, nombre, rol FROM cuentas "
-        f"WHERE estado = 'activo' AND nombre LIKE '%{termino}%' ORDER BY nombre"
+        "SELECT id, nombre, rol FROM cuentas WHERE estado = 'activo' AND nombre LIKE %s ORDER BY nombre",
+        (f"%{termino}%",),
     )
     return jsonify(resultados=resultados)
 
 
 # --------------------------------------------------------------------- Perfil
+def _cuenta_publica(id_cuenta):
+    # Nunca se devuelve password_hash.
+    return consultar(
+        "SELECT id, nombre, email, rol, estado, creado_en FROM cuentas WHERE id = %s",
+        (id_cuenta,),
+        uno=True,
+    )
+
+
+def _exigir_dueno_o_admin(id_cuenta):
+    usuario = usuario_actual()
+    if usuario["id"] != id_cuenta and usuario["rol"] != "admin":
+        abort(403, description="No tiene permiso sobre esta cuenta.")
+
+
 @bp.get("/cuentas/<int:id_cuenta>")
 @login_requerido
 def ver_cuenta(id_cuenta):
-    cuenta = consultar("SELECT * FROM cuentas WHERE id = %s", (id_cuenta,), uno=True)
+    _exigir_dueno_o_admin(id_cuenta)
+    cuenta = _cuenta_publica(id_cuenta)
     if not cuenta:
         abort(404)
     return jsonify(cuenta=cuenta)
@@ -50,38 +65,34 @@ def ver_cuenta(id_cuenta):
 @bp.put("/cuentas/<int:id_cuenta>")
 @login_requerido
 def actualizar_cuenta(id_cuenta):
-    datos = request.get_json(silent=True) or {}
-    if not datos:
-        abort(400, description="No hay datos para actualizar.")
-    asignaciones = ", ".join(f"{campo} = %s" for campo in datos)
-    ejecutar(f"UPDATE cuentas SET {asignaciones} WHERE id = %s", (*datos.values(), id_cuenta))
+    _exigir_dueno_o_admin(id_cuenta)
+    datos = request.get_json(silent=True)
+    # Solo se puede cambiar el nombre; rol y estado no se reciben del cliente.
+    if not isinstance(datos, dict) or set(datos) != {"nombre"}:
+        abort(400, description="Solo se puede actualizar el nombre.")
+    nombre = str(datos["nombre"]).strip()
+    if not nombre or len(nombre) > 120 or not nombre.isprintable():
+        abort(400, description="El nombre es obligatorio (máximo 120 caracteres).")
+    ejecutar("UPDATE cuentas SET nombre = %s WHERE id = %s", (nombre, id_cuenta))
     confirmar()
-    if id_cuenta == session.get("id_cuenta") and "nombre" in datos:
-        session["nombre"] = datos["nombre"]
-    return jsonify(cuenta=consultar("SELECT * FROM cuentas WHERE id = %s", (id_cuenta,), uno=True))
+    return jsonify(cuenta=_cuenta_publica(id_cuenta))
 
 
 # ---------------------------------------------------------------- API externa
 @bp.get("/ejemplo/api-externa")
 @login_requerido
 def ejemplo_api_externa():
-    """Consulta la API externa del caso. Opcionalmente recibe la URL a consultar."""
+    """Consulta la API externa del caso. La URL la define el servidor, no el usuario."""
     caso = current_app.config["CASO"]["clave"]
-    direccion = request.args.get("url")
     try:
-        if direccion:
-            respuesta = api_externa.get(direccion)
-            return jsonify(estado=respuesta.status_code, contenido=respuesta.text)
         if caso == "healthsync":
             respuesta = api_externa.get(
                 api_externa.url("dataPoints"),
-                params={"schema": "heart-rate", "usuario": session["id_cuenta"], "dias": 1},
+                params={"schema": "heart-rate", "usuario": usuario_actual()["id"], "dias": 1},
             )
             return jsonify(fuente="Open mHealth (simulada)", muestras=respuesta.json()[:5])
-        respuesta = api_externa.post(
-            api_externa.url("chat/completions"),
-            {"model": "simulado/eco-1", "messages": [{"role": "user", "content": "Hola desde la plantilla"}]},
-        )
-        return jsonify(fuente="OpenRouter (simulada)", respuesta=respuesta.json()["choices"][0]["message"]["content"])
-    except api_externa.ErrorApiExterna as error:
-        return jsonify(error=f"La API externa no respondió: {error}"), 502
+        respuesta = api_externa.get(api_externa.url("models"))
+        return jsonify(fuente="OpenRouter (simulada)", modelos=respuesta.json()["data"])
+    except api_externa.ErrorApiExterna:
+        current_app.logger.exception("Fallo al consultar la API externa")
+        return jsonify(error="La API externa no respondió."), 502
