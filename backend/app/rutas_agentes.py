@@ -1,10 +1,9 @@
 """Catálogo de agentes: publicación y aprobación."""
-from decimal import Decimal, InvalidOperation
 from urllib.parse import urlparse
 
 from flask import Blueprint, abort, current_app, jsonify, request
 
-from . import api_externa
+from . import api_externa, validaciones
 from .db import confirmar, consultar, ejecutar, modificar
 from .seguridad import login_requerido, rol_requerido, usuario_actual
 
@@ -33,18 +32,6 @@ def _texto(datos, campo, minimo, maximo) -> str:
     if not minimo <= len(valor) <= maximo:
         abort(400, description=f"El campo '{campo}' debe tener entre {minimo} y {maximo} caracteres.")
     return valor
-
-
-def _precio(valor) -> Decimal:
-    try:
-        precio = Decimal(str(valor))
-        if not precio.is_finite() or not Decimal("0.01") <= precio <= 1000:
-            raise InvalidOperation
-        if precio != precio.quantize(Decimal("0.01")):
-            raise InvalidOperation
-    except InvalidOperation:
-        abort(400, description="El precio debe estar entre 0.01 y 1000 USD, con máximo dos decimales.")
-    return precio
 
 
 def _endpoint(datos) -> str:
@@ -94,7 +81,7 @@ def publicar():
     modelo = datos.get("modelo")
     if modelo not in modelos_disponibles():
         abort(400, description="El modelo no está disponible.")
-    precio = _precio(datos.get("precio"))
+    precio = validaciones.monto(datos.get("precio"), "precio", 1000)
     endpoint = _endpoint(datos)
 
     # El autor y el estado los pone el servidor.
