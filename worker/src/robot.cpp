@@ -1,10 +1,8 @@
 // Robot periódico (servicio "worker").
 //
-// Cada WORKER_INTERVAL_SECONDS segundos consulta al backend las cuentas
-// pendientes de aprobación (/api/internal/pendientes) y deja un registro de
-// cada una. Cada grupo amplía ejecutar_ciclo() con la lógica de sus robots:
-// aprobación automática, despacho de ejecuciones programadas, monitoreo de
-// alertas, etc.
+// Simula a un administrador: cada WORKER_INTERVAL_SECONDS segundos (60 por
+// defecto) revisa las solicitudes pendientes y aprueba las que tienen el
+// perfil completo. Las incompletas quedan para revisión manual.
 
 #include <curl/curl.h>
 
@@ -18,6 +16,10 @@
 
 static volatile bool detener = false;
 
+// Criterios de un perfil completo
+static const int MIN_NOMBRE = 3;
+static const int MIN_DESCRIPCION = 30;
+
 static void manejar_senal(int) { detener = true; }
 
 static size_t acumular(char* datos, size_t tam, size_t n, void* destino) {
@@ -25,7 +27,7 @@ static size_t acumular(char* datos, size_t tam, size_t n, void* destino) {
     return tam * n;
 }
 
-static std::string get(const std::string& url, const std::string& token, long* codigo) {
+static std::string pedir(const std::string& url, const std::string& token, bool esPost, long* codigo) {
     std::string cuerpo;
     CURL* curl = curl_easy_init();
     if (!curl) return cuerpo;
@@ -35,6 +37,7 @@ static std::string get(const std::string& url, const std::string& token, long* c
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, encabezados);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L);
+    if (esPost) curl_easy_setopt(curl, CURLOPT_POSTFIELDS, "");
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, acumular);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &cuerpo);
 
@@ -48,15 +51,9 @@ static std::string get(const std::string& url, const std::string& token, long* c
     return cuerpo;
 }
 
-// Registra una cuenta pendiente en el log del robot.
-static void registrar_pendiente(const std::string& id, const std::string& nombre_cuenta, const std::string& email) {
-    // Se escribe directo al log: sin comandos del sistema ni copias a búferes fijos.
-    std::cout << "[robot] Pendiente #" << id << ": " << nombre_cuenta << " <" << email << ">" << std::endl;
-}
-
-static void ejecutar_ciclo(const std::string& backend, const std::string& token) {
+static void aprobar_solicitudes(const std::string& backend, const std::string& token) {
     long codigo = 0;
-    std::string respuesta = get(backend + "/api/internal/pendientes", token, &codigo);
+    std::string respuesta = pedir(backend + "/api/internal/pendientes", token, false, &codigo);
     if (codigo != 200) {
         std::cout << "[robot] El backend respondió " << codigo << std::endl;
         return;
@@ -64,20 +61,30 @@ static void ejecutar_ciclo(const std::string& backend, const std::string& token)
 
     std::istringstream lineas(respuesta);
     std::string linea;
-    int total = 0;
+    int aprobadas = 0, incompletas = 0;
     while (std::getline(lineas, linea)) {
-        size_t a = linea.find('|');
-        size_t b = linea.rfind('|');
-        if (a == std::string::npos || a == b) continue;
-        std::string id = linea.substr(0, a);
-        std::string nombre = linea.substr(a + 1, b - a - 1);
-        std::string email = linea.substr(b + 1);
-        registrar_pendiente(id, nombre, email);
-        total++;
-    }
-    std::cout << "[robot] Ciclo terminado. Cuentas pendientes: " << total << std::endl;
+        // Formato: id|largo del nombre|largo de la descripción
+        long id = 0;
+        int nombre = 0, descripcion = 0;
+        if (std::sscanf(linea.c_str(), "%ld|%d|%d", &id, &nombre, &descripcion) != 3) continue;
 
-    // TODO (cada grupo): lógica de sus robots.
+        if (nombre < MIN_NOMBRE || descripcion < MIN_DESCRIPCION) {
+            incompletas++;
+            continue;
+        }
+        long resultado = 0;
+        pedir(backend + "/api/internal/pendientes/" + std::to_string(id) + "/aprobar", token, true, &resultado);
+        if (resultado == 200) {
+            aprobadas++;
+            std::cout << "[robot] Cuenta #" << id << " aprobada" << std::endl;
+        }
+    }
+    std::cout << "[robot] Ciclo terminado. Aprobadas: " << aprobadas
+              << ", incompletas: " << incompletas << std::endl;
+}
+
+static void ejecutar_ciclo(const std::string& backend, const std::string& token) {
+    aprobar_solicitudes(backend, token);
 }
 
 int main() {

@@ -7,6 +7,7 @@ import hmac
 
 from flask import Blueprint, Response, abort, current_app, request
 
+from . import cuentas
 from .db import consultar
 
 bp = Blueprint("interno", __name__, url_prefix="/api/internal")
@@ -21,7 +22,17 @@ def verificar_token():
 
 @bp.get("/pendientes")
 def pendientes():
-    """Cuentas pendientes de aprobación, una por línea: id|nombre|email."""
-    cuentas = consultar("SELECT id, nombre, email FROM cuentas WHERE estado = 'pendiente' ORDER BY id")
-    lineas = [f"{c['id']}|{c['nombre']}|{c['email']}" for c in cuentas]
+    """Solicitudes pendientes, una por línea: id|largo del nombre|largo de la descripción."""
+    filas = consultar(
+        "SELECT id, CHAR_LENGTH(nombre) AS nombre, CHAR_LENGTH(descripcion) AS descripcion "
+        "FROM cuentas WHERE estado = 'pendiente' ORDER BY id"
+    )
+    lineas = [f"{f['id']}|{f['nombre']}|{f['descripcion']}" for f in filas]
     return Response("\n".join(lineas) + ("\n" if lineas else ""), mimetype="text/plain")
+
+
+@bp.post("/pendientes/<int:id_cuenta>/aprobar")
+def aprobar(id_cuenta):
+    if not cuentas.aprobar(id_cuenta):
+        abort(409)
+    return Response("aprobada\n", mimetype="text/plain")
