@@ -19,13 +19,27 @@ export const sesion = reactive({
     localStorage.setItem("usuario", JSON.stringify(usuario));
   },
 
-  async salir() {
-    await api("/auth/salir", { metodo: "POST" }).catch(() => {});
+  limpiar() {
     this.usuario = null;
     localStorage.removeItem("usuario");
   },
 
+  async salir() {
+    await api("/auth/salir", { metodo: "POST" }).catch(() => {});
+    this.limpiar();
+  },
+
+  // Pregunta al backend si la sesión guardada sigue siendo válida.
+  async verificar() {
+    if (!this.usuario) return;
+    try {
+      this.iniciar((await api("/auth/yo")).usuario);
+    } catch (e) {
+      if (e.estado === 401) this.limpiar();
+    }
+  },
+
   activa() {
-    return document.cookie.includes("sesion=") && this.usuario !== null;
+    return this.usuario !== null;
   },
 });

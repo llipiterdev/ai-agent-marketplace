@@ -8,6 +8,7 @@ const router = useRouter();
 const nombreCaso = ref("Proyecto");
 
 onMounted(async () => {
+  await sesion.verificar();
   try {
     nombreCaso.value = (await api("/config")).nombre;
   } catch {
@@ -34,7 +35,7 @@ async function salir() {
         </li>
       </ul>
       <div v-if="sesion.usuario" class="d-flex align-items-center gap-3 text-white">
-        <span v-html="`${sesion.usuario.nombre} (${sesion.usuario.rol})`"></span>
+        <span>{{ sesion.usuario.nombre }} ({{ sesion.usuario.rol }})</span>
         <button class="btn btn-outline-light btn-sm" @click="salir">Salir</button>
       </div>
       <div v-else class="d-flex gap-2">
