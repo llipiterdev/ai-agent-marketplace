@@ -36,3 +36,14 @@ Si agrega roles, agregue también al menos dos cuentas por rol en `caso.json`.
 Ambas exigen el encabezado `Authorization: Bearer <llave>`. Modelos disponibles: `simulado/eco-1`, `simulado/resumen-1` y `simulado/lento-1` (tarda 5 segundos, útil para probar tiempos de espera).
 
 **Usar OpenRouter real (opcional):** defina en `.env` `EXTERNAL_API_BASE_URL=https://openrouter.ai/api/v1` y una `EXTERNAL_API_KEY` propia. La API real cobra por uso, así que la entrega al grupo auditor debe funcionar con el simulador.
+
+## Uso de la API con la API key
+
+La llave llega por correo al aprobar la cuenta, o se genera desde el panel.
+
+```bash
+curl -H "Authorization: Bearer mk_SU_LLAVE" http://localhost:8080/api/v1/agentes
+curl -H "Authorization: Bearer mk_SU_LLAVE" -H "Content-Type: application/json" \
+     -d '{"prompt": "Hola"}' http://localhost:8080/api/v1/agentes/1/ejecutar
+curl -H "Authorization: Bearer mk_SU_LLAVE" http://localhost:8080/api/v1/ejecuciones
+```
