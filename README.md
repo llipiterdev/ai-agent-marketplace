@@ -1,133 +1,110 @@
-# Plantilla del proyecto: Seguridad en Software
+# AI Agent Marketplace
 
-Punto de partida común para los dos casos del curso: **HealthSync** y **AI Agent Marketplace**. Trae la infraestructura base definida en Docker Compose (web, backend, base de datos, robot en C++, correo de pruebas y simulador de la API externa) y ejemplos de uso de cada pieza del stack. Los módulos de negocio de cada caso los construye el grupo.
+Proyecto del curso Seguridad en Software. Los desarrolladores publican agentes de inteligencia artificial y los usuarios los ejecutan pagando con saldo de la plataforma.
 
-- Enunciados y punto de partida de cada caso: [`casos/healthsync`](casos/healthsync/README.md) y [`casos/marketplace`](casos/marketplace/README.md).
-- Si usted es el **grupo auditor** y recibió el ZIP de otro grupo: lea [`GUIA_AUDITOR.md`](GUIA_AUDITOR.md).
+## Requisitos
 
-**Todas las piezas del stack deben conservarse en su proyecto**: frontend Vue servido por nginx, backend Flask, MySQL, robot en C++, correo y consumo de la API externa. Puede modificar, reemplazar o extender los ejemplos, pero no eliminar una pieza.
+- Docker Desktop (Windows o macOS) o Docker Engine con Compose v2 (Linux).
+- Unos 4 GB libres en disco.
+- Puertos 8080 y 8025 libres.
+
+## Instalación y ejecución
+
+```bash
+# 1. Crear el archivo de variables
+cp .env.example .env              # Windows PowerShell: Copy-Item .env.example .env
+
+# 2. Construir y levantar
+docker compose up --build
+```
+
+- Aplicación: http://localhost:8080
+- Correos que envía la aplicación: http://localhost:8025
+
+| Para | Comando |
+|---|---|
+| Ver los logs | `docker compose logs -f backend` |
+| Apagar | `docker compose down` |
+| Borrar los datos y empezar de cero | `docker compose down -v` y luego `docker compose up --build` |
+
+## Cuentas de prueba
+
+Las contraseñas están en el archivo `.env`.
+
+| Rol | Correos | Contraseña |
+|---|---|---|
+| Administrador | admin@plantilla.test, admin2@marketplace.test | `ADMIN_PASSWORD` |
+| Desarrollador | dev1@marketplace.test, dev2@marketplace.test | `SEED_PASSWORD` |
+| Empresa | empresa1@marketplace.test, empresa2@marketplace.test | `SEED_PASSWORD` |
+| Solicitudes pendientes | pendiente1@marketplace.test, pendiente2@marketplace.test | `SEED_PASSWORD` |
+
+Las cuentas de desarrollador y empresa arrancan con 50 USD. Hay dos agentes aprobados y uno pendiente.
+
+## Cómo recorrer los flujos
+
+1. **Registro:** crear una cuenta en "Registrarse". Si la descripción tiene 30 caracteres o más, el robot la aprueba en un minuto; si no, la aprueba el administrador en "Solicitudes". Llega un correo con la API key.
+2. **Referidos:** copiar el código del "Panel" y usarlo al registrar otra cuenta. Al aprobarse, el referidor recibe 5 USD.
+3. **Catálogo:** con un desarrollador, publicar en "Mis agentes". El administrador lo aprueba en "Solicitudes" y aparece en "Catálogo".
+4. **Ejecución:** en "Catálogo", escribir un prompt y ejecutar. Se descuenta el saldo y queda en "Historial".
+5. **Programadas:** en "Programadas", crear una recurrente (cada minuto, hora, día o semana) o condicional (cuando el saldo supere un valor; se dispara una vez cada vez que se cumple).
+6. **Transferencias:** en "Transferencias", enviar saldo al correo de otro usuario.
+
+## Uso de la API con la API key
+
+La llave llega por correo al aprobar la cuenta o se genera desde el panel. Las cuentas de prueba deben generarla en el panel.
+
+```bash
+curl -H "Authorization: Bearer mk_SU_LLAVE" http://localhost:8080/api/v1/agentes
+curl -H "Authorization: Bearer mk_SU_LLAVE" -H "Content-Type: application/json" \\
+     -d '{"prompt": "Hola"}' http://localhost:8080/api/v1/agentes/1/ejecutar
+curl -H "Authorization: Bearer mk_SU_LLAVE" http://localhost:8080/api/v1/ejecuciones
+```
 
 ## Arquitectura
 
 ```
-Navegador ──► localhost:8080 ── web (nginx + SPA Vue) ──/api──► backend (Flask + gunicorn)
-                                                                  │      │       │
-                                                                 db   mailpit  mock-api
-                                                              (MySQL)  (correo) (API externa simulada)
-                                                                  ▲
-                                               worker (robot C++) ┘ vía /api/internal
+Navegador -> web (nginx + Vue) -> /api -> backend (Flask) -> db (MySQL)
+                                              |-> mailpit (correo)
+                                              |-> mock-api (OpenRouter simulado)
+worker y worker-despacho (robot en C++) -> backend /api/internal
 ```
 
-| Servicio | Tecnología | Función |
-|---|---|---|
-| `web` | nginx 1.30 + Vue 3 + Bootstrap 5 | Sirve la SPA y redirige `/api` al backend. |
-| `backend` | Python 3.13, Flask 3.1, gunicorn | API REST con la lógica de negocio. |
-| `seed` | (misma imagen del backend) | Se ejecuta una vez al arrancar y crea el administrador y las cuentas de prueba. |
-| `db` | MySQL 8.4 LTS | Base de datos. |
-| `worker` | C++17 + libcurl | Robot periódico. Consulta `/api/internal/*` del backend. |
-| `mailpit` | Mailpit | Captura todos los correos que envía la aplicación. No envía nada a Internet. |
-| `mock-api` | Flask | Simula OpenRouter (marketplace) y datos de wearables tipo Open mHealth (HealthSync). No forma parte de su aplicación: representa un servicio de terceros. |
-
-## Ejemplos incluidos
-
-| Pieza | Ejemplo | Dónde |
-|---|---|---|
-| Base de datos | Registro, ingreso, directorio con búsqueda, consulta y edición del perfil | `backend/app/rutas_auth.py`, `rutas_generales.py` |
-| API externa | Consulta al simulador desde el panel | `backend/app/rutas_generales.py`, `api_externa.py` |
-| Correo | Correo de confirmación de registro | `backend/app/correo.py` |
-| C++ | Robot que lista las cuentas pendientes de aprobación | `worker/src/robot.cpp`, `backend/app/rutas_internas.py` |
-| Vue | Navegación, formularios, directorio, panel | `frontend/src/` |
-
-## Requisitos
-
-- Docker Desktop (Windows o macOS) o Docker Engine con el complemento Compose v2 (Linux).
-- Unos 4 GB libres en disco (se descargan imágenes base y librerías).
-- Python 3 en la máquina, solo para el script `empaquetar.py`. Si no lo tiene, vea la sección "Sin Python" al final.
-
-Las imágenes se construyen en la máquina de cada persona, así que deberían funcionar tanto en procesadores Intel/AMD como ARM (Apple Silicon).
-
-## Inicio rápido
-
-```bash
-# 1. Crear el archivo .env (elija su caso editando CASO)
-cp .env.example .env              # Windows PowerShell: Copy-Item .env.example .env
-
-# 2. Construir y levantar todo
-docker compose up --build
-
-# 3. Abrir
-#    Aplicación:   http://localhost:8080
-#    Correos:      http://localhost:8025
-```
-
-La cuenta de administrador y la contraseña de las cuentas de prueba están en `.env`. Los correos de las cuentas de prueba de cada caso están en `casos/<caso>/README.md`.
-
-Comandos útiles:
-
-| Para | Comando |
+| Servicio | Función |
 |---|---|
-| Ver los logs de un servicio | `docker compose logs -f backend` |
-| Reconstruir después de cambiar código | `docker compose up --build` |
-| Borrar los datos y empezar de cero | `docker compose down -v` y luego `docker compose up --build` |
-| Abrir una consola de MySQL | `docker compose exec db mysql -u root -p app` |
+| `web` | Sirve la interfaz y redirige `/api` al backend |
+| `backend` | Lógica de negocio |
+| `db` | Base de datos |
+| `seed` | Crea las cuentas y datos de prueba al arrancar |
+| `worker` | Robot que aprueba solicitudes cada minuto |
+| `worker-despacho` | Robot que lanza las ejecuciones programadas cada segundo |
+| `mailpit` | Captura los correos; no envía nada a Internet |
+| `mock-api` | Simula la API de OpenRouter |
 
-## Estructura
+## Estructura del código
 
 ```
-.env.example            Variables de entorno
-docker-compose.yml      Definición de todos los servicios
-ENTREGA.md              Ficha que el grupo diligencia antes de entregar
-GUIA_AUDITOR.md         Instrucciones para el grupo que recibe el ZIP
 backend/app/
-  __init__.py           Fábrica de la app y manejo de errores
-  config.py             Configuración desde variables de entorno
-  db.py                 Funciones de acceso a la base de datos
-  seguridad.py          login_requerido, rol_requerido, usuario_actual
-  rutas_auth.py         Registro, ingreso, salida
-  rutas_generales.py    Salud, configuración, directorio, perfil, API externa
-  rutas_internas.py     Endpoints para el robot
-  correo.py             Envío de correo (a Mailpit)
-  api_externa.py        Cliente HTTP
-  seed.py               Datos semilla
-casos/<caso>/           caso.json (roles, cuentas de prueba, API), ENUNCIADO.md, README.md
-database/init/          Scripts SQL que se ejecutan al crear la base de datos
-frontend/               SPA Vue 3 + configuración de nginx
-worker/                 Robot en C++
-mock-api/               Simulador de la API externa
-scripts/                empaquetar.py
+  __init__.py             Crea la aplicación y registra las rutas
+  config.py, db.py        Configuración y base de datos
+  seguridad.py            Control de sesión y roles
+  validaciones.py         Validaciones compartidas
+  cuentas.py              Aprobación, API key, referidos y saldo
+  ejecuciones.py          Cobro, llamada al modelo e historial
+  programadas.py          Despacho de programaciones
+  correo.py, api_externa.py
+  rutas_*.py              Un archivo de rutas por módulo
+  seed.py                 Datos de prueba
+database/init/            Tablas, un archivo por módulo
+frontend/src/views/       Una pantalla por archivo
+worker/src/robot.cpp      Robot en C++
+casos/                    Enunciados y configuración del caso
 ```
 
-## Cómo extender la plantilla
+## Seguridad aplicada
 
-**Tablas nuevas.** Cree `database/init/02-modulos.sql` (se ejecutan en orden alfabético). Esos scripts solo corren cuando el volumen de la base de datos se crea, así que después de cambiarlos ejecute `docker compose down -v`.
-
-**Endpoints nuevos.** Cree un archivo `backend/app/rutas_<modulo>.py` con un `Blueprint` y regístrelo en `__init__.py`.
-
-**Robots.** Agregue endpoints en `rutas_internas.py` y llámelos desde `ejecutar_ciclo()` en `worker/src/robot.cpp`. Si necesita robots con intervalos distintos (cada minuto y cada segundo), duplique el servicio `worker` en `docker-compose.yml` con otro `WORKER_INTERVAL_SECONDS`.
-
-**Vistas.** Agregue componentes en `frontend/src/views/` y rutas en `frontend/src/router/index.js`. Para desarrollar el frontend con recarga en caliente, levante el resto con Docker y ejecute `npm install` y `npm run dev` dentro de `frontend/` (abre en `http://127.0.0.1:5173`).
-
-**Datos semilla.** Agregue en `backend/app/seed.py` los datos que el grupo auditor necesita para probar sus módulos: saldos, agentes, métricas, citas.
-
-## Entrega (fase 1)
-
-1. Diligencie `ENTREGA.md`.
-2. Verifique que la aplicación arranca desde cero: `docker compose down -v && docker compose up --build`.
-3. Genere el ZIP: `python scripts/empaquetar.py --grupo grupo03`.
-4. Suba a la plataforma el ZIP (`entregas/*.zip`) y registre la huella SHA-256 que imprime el script.
-
-El script excluye `.env`, `node_modules`, `dist`, `.git` y los compilados.
-
-## Problemas comunes
-
-- **El puerto 8080 u 8025 está ocupado.** Cambie el puerto de la izquierda en la sección `ports` del servicio en `docker-compose.yml`.
-- **Cambié un `.sql` y no se refleja.** Los scripts de `database/init` solo corren al crear el volumen: `docker compose down -v`.
-- **El servicio `seed` falla.** Revise `docker compose logs seed`.
-
-## Sin Python en la máquina
-
-Puede usar el Python de Docker. En Linux, macOS o PowerShell, desde la raíz del proyecto:
-
-```bash
-docker run --rm -v "${PWD}:/p" -w /p python:3.13-slim python scripts/empaquetar.py --grupo grupo03
-```
+- Contraseñas con hash y sal; de la API key solo se guarda el hash.
+- Consultas con parámetros.
+- Permisos por rol y por dueño comprobados en el servidor.
+- Cookie de sesión `HttpOnly` y `SameSite=Lax`; cabeceras de seguridad y límite de intentos de ingreso.
+- Cobros y transferencias seguros ante peticiones simultáneas.
+- El robot no ejecuta comandos del sistema y compila con protecciones.
