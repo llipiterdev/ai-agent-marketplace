@@ -100,6 +100,10 @@ def main() -> int:
             os.environ["ADMIN_PASSWORD"],
             "admin",
         )
+        # Segundo administrador, con la misma contraseña del primero
+        creadas += crear_cuenta(
+            cursor, "Administrador Dos", "admin2@marketplace.test", os.environ["ADMIN_PASSWORD"], "admin"
+        )
         for cuenta in caso.get("cuentas_prueba", []):
             creadas += crear_cuenta(cursor, cuenta["nombre"], cuenta["email"], seed_password, cuenta["rol"])
 

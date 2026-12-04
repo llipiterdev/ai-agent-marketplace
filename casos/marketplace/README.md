@@ -18,7 +18,7 @@ Las crea el servicio `seed` con la contraseña `SEED_PASSWORD` del `.env`:
 
 | Rol | Correos |
 |---|---|
-| admin | valor de `ADMIN_EMAIL` (contraseña `ADMIN_PASSWORD`) |
+| admin | valor de `ADMIN_EMAIL` y admin2@marketplace.test (contraseña `ADMIN_PASSWORD`) |
 | desarrollador | dev1@marketplace.test, dev2@marketplace.test |
 | empresa | empresa1@marketplace.test, empresa2@marketplace.test |
 
