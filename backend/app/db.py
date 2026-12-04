@@ -41,3 +41,13 @@ def ejecutar(sql: str, parametros: tuple = ()) -> int:
 
 def confirmar():
     conexion().commit()
+
+
+def modificar(sql: str, parametros: tuple = ()) -> int:
+    """Ejecuta UPDATE/DELETE. Devuelve cuántas filas cambiaron."""
+    cursor = conexion().cursor()
+    try:
+        cursor.execute(sql, parametros)
+        return cursor.rowcount
+    finally:
+        cursor.close()
