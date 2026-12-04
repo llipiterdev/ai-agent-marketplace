@@ -10,6 +10,7 @@ import CatalogoView from "@/views/CatalogoView.vue";
 import MisAgentesView from "@/views/MisAgentesView.vue";
 import HistorialView from "@/views/HistorialView.vue";
 import ProgramadasView from "@/views/ProgramadasView.vue";
+import TransferenciasView from "@/views/TransferenciasView.vue";
 
 const router = createRouter({
   history: createWebHistory(),
@@ -23,6 +24,7 @@ const router = createRouter({
     { path: "/mis-agentes", name: "mis-agentes", component: MisAgentesView, meta: { requiereSesion: true, roles: ["desarrollador"] } },
     { path: "/historial", name: "historial", component: HistorialView, meta: { requiereSesion: true, roles: ["desarrollador", "empresa"] } },
     { path: "/programadas", name: "programadas", component: ProgramadasView, meta: { requiereSesion: true, roles: ["desarrollador", "empresa"] } },
+    { path: "/transferencias", name: "transferencias", component: TransferenciasView, meta: { requiereSesion: true, roles: ["desarrollador", "empresa"] } },
     // El backend vuelve a comprobar el rol en cada petición.
     { path: "/admin", name: "admin", component: AdminView, meta: { requiereSesion: true, roles: ["admin"] } },
   ],

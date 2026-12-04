@@ -26,7 +26,7 @@ async function salir() {
   <nav class="navbar navbar-expand navbar-dark bg-dark mb-4">
     <div class="container">
       <RouterLink class="navbar-brand" to="/">{{ nombreCaso }}</RouterLink>
-      <ul class="navbar-nav me-auto">
+      <ul class="navbar-nav me-auto flex-wrap">
         <li class="nav-item">
           <RouterLink class="nav-link" to="/directorio">Directorio</RouterLink>
         </li>
@@ -44,6 +44,9 @@ async function salir() {
         </li>
         <li class="nav-item" v-if="sesion.usuario && sesion.usuario.rol !== 'admin'">
           <RouterLink class="nav-link" to="/programadas">Programadas</RouterLink>
+        </li>
+        <li class="nav-item" v-if="sesion.usuario && sesion.usuario.rol !== 'admin'">
+          <RouterLink class="nav-link" to="/transferencias">Transferencias</RouterLink>
         </li>
         <li class="nav-item" v-if="sesion.usuario?.rol === 'admin'">
           <RouterLink class="nav-link" to="/admin">Solicitudes</RouterLink>
