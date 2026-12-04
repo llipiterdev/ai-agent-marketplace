@@ -22,6 +22,8 @@ Las crea el servicio `seed` con la contraseña `SEED_PASSWORD` del `.env`:
 | desarrollador | dev1@marketplace.test, dev2@marketplace.test |
 | empresa | empresa1@marketplace.test, empresa2@marketplace.test |
 
+También quedan dos solicitudes pendientes sin descripción (pendiente1@marketplace.test y pendiente2@marketplace.test) para probar la aprobación manual.
+
 Si agrega roles, agregue también al menos dos cuentas por rol en `caso.json`.
 
 ## API externa simulada

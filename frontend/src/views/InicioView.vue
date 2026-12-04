@@ -1,18 +1,11 @@
 <template>
   <div class="col-lg-8">
-    <h1 class="h3">Plantilla base del proyecto</h1>
-    <p>
-      Punto de partida para el proyecto de la asignatura Seguridad en Software.
-      Incluye ejemplos de cada pieza del stack; los módulos del caso los
-      construye cada grupo.
-    </p>
+    <h1 class="h3">AI Agent Marketplace</h1>
+    <p>Publique, compre y ejecute agentes de inteligencia artificial.</p>
     <ul>
-      <li>Frontend: Vue 3 + Bootstrap, servido por nginx</li>
-      <li>Backend: Python 3.13 + Flask (gunicorn)</li>
-      <li>Base de datos: MySQL 8.4</li>
-      <li>Robot periódico: C++ (libcurl)</li>
-      <li>Correo de pruebas: Mailpit (<a href="http://localhost:8025">localhost:8025</a>)</li>
-      <li>API externa: simulador incluido</li>
+      <li>Regístrese como desarrollador o empresa.</li>
+      <li>Un administrador revisa su solicitud y recibe por correo su API key.</li>
+      <li>Comparta su código de referido y gane 5 USD por cada cuenta aprobada.</li>
     </ul>
   </div>
 </template>

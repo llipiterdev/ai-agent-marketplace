@@ -1,9 +1,14 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
+import { useRoute } from "vue-router";
 import { api } from "@/api";
 
 const roles = ref({});
-const formulario = ref({ nombre: "", email: "", password: "", rol: "" });
+const route = useRoute();
+const formulario = ref({
+  nombre: "", email: "", password: "", rol: "", descripcion: "",
+  codigo_referido: route.query.ref || "",
+});
 const mensaje = ref("");
 const error = ref("");
 
@@ -50,12 +55,22 @@ async function registrar() {
       <div class="mb-3">
         <label class="form-label" for="password">Contraseña</label>
         <input id="password" v-model="formulario.password" type="password" class="form-control" autocomplete="new-password" />
+        <div class="form-text">Mínimo 8 caracteres.</div>
       </div>
       <div class="mb-3">
         <label class="form-label" for="rol">Tipo de cuenta</label>
         <select id="rol" v-model="formulario.rol" class="form-select">
           <option v-for="rol in rolesPublicos" :key="rol.clave" :value="rol.clave">{{ rol.etiqueta }}</option>
         </select>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="descripcion">Descripción del perfil</label>
+        <textarea id="descripcion" v-model="formulario.descripcion" class="form-control" rows="3" maxlength="500"></textarea>
+        <div class="form-text">Con 30 caracteres o más su perfil se considera completo.</div>
+      </div>
+      <div class="mb-3">
+        <label class="form-label" for="codigo">Código de referido (opcional)</label>
+        <input id="codigo" v-model="formulario.codigo_referido" class="form-control" maxlength="16" />
       </div>
       <div v-if="mensaje" class="alert alert-success py-2">{{ mensaje }}</div>
       <div v-if="error" class="alert alert-danger py-2">{{ error }}</div>

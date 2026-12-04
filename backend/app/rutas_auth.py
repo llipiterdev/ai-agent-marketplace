@@ -5,7 +5,7 @@ from flask import Blueprint, abort, current_app, jsonify, request, session
 
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import correo
+from . import correo, cuentas
 from .db import confirmar, consultar, ejecutar
 from .seguridad import login_requerido, usuario_actual
 
@@ -31,6 +31,8 @@ def registro():
     email = str(datos.get("email", "")).strip().lower()
     password = str(datos.get("password", ""))
     rol = datos.get("rol", "")
+    descripcion = str(datos.get("descripcion", "")).strip()
+    codigo = str(datos.get("codigo_referido", "")).strip().upper()
 
     if not nombre or len(nombre) > 120 or not nombre.isprintable():
         abort(400, description="El nombre es obligatorio (máximo 120 caracteres).")
@@ -44,13 +46,27 @@ def registro():
     if not isinstance(rol, str) or not roles.get(rol, {}).get("registro_publico"):
         abort(400, description="Tipo de cuenta no válido.")
 
+    if len(descripcion) > 500:
+        abort(400, description="La descripción admite máximo 500 caracteres.")
+
+    referido_por = None
+    if codigo:
+        referidor = consultar(
+            "SELECT id FROM cuentas WHERE codigo_referido = %s AND estado = 'activo'", (codigo[:16],), uno=True
+        )
+        if not referidor:
+            abort(400, description="El código de referido no existe.")
+        referido_por = referidor["id"]
+
     if consultar("SELECT id FROM cuentas WHERE email = %s", (email,), uno=True):
         return jsonify(error="El correo ya está registrado."), 409
 
     estado = "pendiente" if roles[rol].get("requiere_aprobacion") else "activo"
     ejecutar(
-        "INSERT INTO cuentas (nombre, email, password_hash, rol, estado) VALUES (%s, %s, %s, %s, %s)",
-        (nombre, email, generate_password_hash(password), rol, estado),
+        "INSERT INTO cuentas (nombre, email, password_hash, rol, estado, descripcion, referido_por, codigo_referido) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s)",
+        (nombre, email, generate_password_hash(password), rol, estado, descripcion, referido_por,
+         cuentas.nuevo_codigo() if estado == "activo" else None),
     )
     confirmar()
 

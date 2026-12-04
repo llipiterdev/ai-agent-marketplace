@@ -15,6 +15,9 @@ import mysql.connector
 from werkzeug.security import generate_password_hash
 
 from .config import cargar_caso, parametros_db
+from .cuentas import nuevo_codigo
+
+SALDO_INICIAL = 50
 
 
 def conectar(intentos: int = 30):
@@ -32,10 +35,30 @@ def crear_cuenta(cursor, nombre: str, email: str, password: str, rol: str) -> bo
     if cursor.fetchone():
         return False
     cursor.execute(
-        "INSERT INTO cuentas (nombre, email, password_hash, rol, estado) VALUES (%s, %s, %s, %s, 'activo')",
-        (nombre, email.lower(), generate_password_hash(password), rol),
+        "INSERT INTO cuentas (nombre, email, password_hash, rol, estado, codigo_referido) "
+        "VALUES (%s, %s, %s, %s, 'activo', %s)",
+        (nombre, email.lower(), generate_password_hash(password), rol, nuevo_codigo()),
     )
+    # Saldo de prueba para los usuarios del marketplace
+    if rol != "admin":
+        id_cuenta = cursor.lastrowid
+        cursor.execute("UPDATE cuentas SET saldo = %s WHERE id = %s", (SALDO_INICIAL, id_cuenta))
+        cursor.execute(
+            "INSERT INTO movimientos (cuenta_id, tipo, monto, detalle) VALUES (%s, 'inicial', %s, 'Saldo de prueba')",
+            (id_cuenta, SALDO_INICIAL),
+        )
     return True
+
+
+def crear_pendiente(cursor, nombre: str, email: str, password: str, rol: str):
+    """Cuenta sin descripción: el robot no la aprueba y queda para el administrador."""
+    cursor.execute("SELECT id FROM cuentas WHERE email = %s", (email,))
+    if cursor.fetchone():
+        return
+    cursor.execute(
+        "INSERT INTO cuentas (nombre, email, password_hash, rol, estado) VALUES (%s, %s, %s, %s, 'pendiente')",
+        (nombre, email, generate_password_hash(password), rol),
+    )
 
 
 def main() -> int:
@@ -56,7 +79,8 @@ def main() -> int:
         for cuenta in caso.get("cuentas_prueba", []):
             creadas += crear_cuenta(cursor, cuenta["nombre"], cuenta["email"], seed_password, cuenta["rol"])
 
-        # TODO (cada grupo): datos semilla de sus módulos.
+        crear_pendiente(cursor, "Pendiente Uno", "pendiente1@marketplace.test", seed_password, "desarrollador")
+        crear_pendiente(cursor, "Pendiente Dos", "pendiente2@marketplace.test", seed_password, "empresa")
 
         conn.commit()
         print(f"[seed] Caso '{caso['clave']}': {creadas} cuenta(s) nueva(s).", flush=True)
