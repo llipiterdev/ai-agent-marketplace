@@ -61,6 +61,30 @@ def crear_pendiente(cursor, nombre: str, email: str, password: str, rol: str):
     )
 
 
+AGENTES = [
+    # autor, nombre, descripción, categoría, modelo, precio, estado
+    ("dev1@marketplace.test", "Resumidor", "Resume textos largos en pocas líneas.", "productividad", "simulado/resumen-1", 0.50, "aprobado"),
+    ("dev2@marketplace.test", "Eco de soporte", "Responde preguntas frecuentes de clientes.", "soporte", "simulado/eco-1", 0.25, "aprobado"),
+    ("dev1@marketplace.test", "Analista lento", "Analiza datos; tarda unos segundos.", "analisis", "simulado/lento-1", 1.00, "pendiente"),
+]
+
+
+def crear_agentes(cursor):
+    for autor, nombre, descripcion, categoria, modelo, precio, estado in AGENTES:
+        cursor.execute("SELECT id FROM agentes WHERE nombre = %s", (nombre,))
+        if cursor.fetchone():
+            continue
+        cursor.execute("SELECT id FROM cuentas WHERE email = %s", (autor,))
+        fila = cursor.fetchone()
+        if not fila:
+            continue
+        cursor.execute(
+            "INSERT INTO agentes (autor_id, nombre, descripcion, categoria, modelo, precio, endpoint_prueba, estado) "
+            "VALUES (%s, %s, %s, %s, %s, %s, 'https://agentes.example.com/prueba', %s)",
+            (fila[0], nombre, descripcion, categoria, modelo, precio, estado),
+        )
+
+
 def main() -> int:
     caso = cargar_caso()
     seed_password = os.environ["SEED_PASSWORD"]
@@ -81,6 +105,7 @@ def main() -> int:
 
         crear_pendiente(cursor, "Pendiente Uno", "pendiente1@marketplace.test", seed_password, "desarrollador")
         crear_pendiente(cursor, "Pendiente Dos", "pendiente2@marketplace.test", seed_password, "empresa")
+        crear_agentes(cursor)
 
         conn.commit()
         print(f"[seed] Caso '{caso['clave']}': {creadas} cuenta(s) nueva(s).", flush=True)
