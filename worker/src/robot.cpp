@@ -1,8 +1,9 @@
-// Robot periódico (servicio "worker").
+// Robot periódico. Se usa en dos servicios según la variable ROBOT_TAREA:
 //
-// Simula a un administrador: cada WORKER_INTERVAL_SECONDS segundos (60 por
-// defecto) revisa las solicitudes pendientes y aprueba las que tienen el
-// perfil completo. Las incompletas quedan para revisión manual.
+//  - aprobacion: simula a un administrador; cada minuto aprueba las solicitudes
+//    con el perfil completo. Las incompletas quedan para revisión manual.
+//  - despacho: cada segundo lanza las ejecuciones programadas que cumplen su
+//    condición.
 
 #include <curl/curl.h>
 
@@ -83,8 +84,29 @@ static void aprobar_solicitudes(const std::string& backend, const std::string& t
               << ", incompletas: " << incompletas << std::endl;
 }
 
-static void ejecutar_ciclo(const std::string& backend, const std::string& token) {
-    aprobar_solicitudes(backend, token);
+static void despachar_programadas(const std::string& backend, const std::string& token) {
+    long codigo = 0;
+    std::string respuesta = pedir(backend + "/api/internal/programadas", token, false, &codigo);
+    if (codigo != 200) {
+        std::cout << "[robot] El backend respondió " << codigo << std::endl;
+        return;
+    }
+
+    std::istringstream lineas(respuesta);
+    long id = 0;
+    while (!detener && lineas >> id) {
+        long resultado = 0;
+        pedir(backend + "/api/internal/programadas/" + std::to_string(id) + "/despachar", token, true, &resultado);
+        std::cout << "[robot] Programación #" << id << " despachada, respuesta " << resultado << std::endl;
+    }
+}
+
+static void ejecutar_ciclo(const std::string& tarea, const std::string& backend, const std::string& token) {
+    if (tarea == "despacho") {
+        despachar_programadas(backend, token);
+    } else {
+        aprobar_solicitudes(backend, token);
+    }
 }
 
 int main() {
@@ -100,14 +122,16 @@ int main() {
         return 1;
     }
     std::string token_worker = token;
+    const char* tarea_txt = getenv("ROBOT_TAREA");
+    std::string tarea = tarea_txt ? tarea_txt : "aprobacion";
     int intervalo = intervalo_txt ? atoi(intervalo_txt) : 60;
     if (intervalo < 1) intervalo = 60;
 
     curl_global_init(CURL_GLOBAL_DEFAULT);
-    std::cout << "[robot] Iniciado. Intervalo: " << intervalo << " s" << std::endl;
+    std::cout << "[robot] Iniciado. Tarea: " << tarea << ", intervalo: " << intervalo << " s" << std::endl;
 
     while (!detener) {
-        ejecutar_ciclo(url_backend, token_worker);
+        ejecutar_ciclo(tarea, url_backend, token_worker);
         for (int i = 0; i < intervalo * 5 && !detener; i++) {
             usleep(200000);
         }

@@ -77,12 +77,26 @@ services:
     restart: unless-stopped
 
   worker:
-    # Robot periódico en C++.
+    # Robot en C++ que aprueba solicitudes (cada minuto).
     build: ./worker
     environment:
       BACKEND_URL: http://backend:8000
       WORKER_TOKEN: ${WORKER_TOKEN}
       WORKER_INTERVAL_SECONDS: ${WORKER_INTERVAL_SECONDS:-60}
+      ROBOT_TAREA: aprobacion
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker-despacho:
+    # El mismo robot, lanzando las ejecuciones programadas (cada segundo).
+    build: ./worker
+    environment:
+      BACKEND_URL: http://backend:8000
+      WORKER_TOKEN: ${WORKER_TOKEN}
+      WORKER_INTERVAL_SECONDS: 1
+      ROBOT_TAREA: despacho
     depends_on:
       backend:
         condition: service_healthy
