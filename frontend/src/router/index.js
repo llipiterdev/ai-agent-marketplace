@@ -6,6 +6,8 @@ import RegistroView from "@/views/RegistroView.vue";
 import PanelView from "@/views/PanelView.vue";
 import DirectorioView from "@/views/DirectorioView.vue";
 import AdminView from "@/views/AdminView.vue";
+import CatalogoView from "@/views/CatalogoView.vue";
+import MisAgentesView from "@/views/MisAgentesView.vue";
 
 const router = createRouter({
   history: createWebHistory(),
@@ -15,6 +17,8 @@ const router = createRouter({
     { path: "/registro", name: "registro", component: RegistroView },
     { path: "/directorio", name: "directorio", component: DirectorioView },
     { path: "/panel", name: "panel", component: PanelView, meta: { requiereSesion: true } },
+    { path: "/catalogo", name: "catalogo", component: CatalogoView, meta: { requiereSesion: true } },
+    { path: "/mis-agentes", name: "mis-agentes", component: MisAgentesView, meta: { requiereSesion: true, roles: ["desarrollador"] } },
     // El backend vuelve a comprobar el rol en cada petición.
     { path: "/admin", name: "admin", component: AdminView, meta: { requiereSesion: true, roles: ["admin"] } },
   ],
