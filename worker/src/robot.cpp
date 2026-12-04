@@ -11,7 +11,6 @@
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -50,13 +49,9 @@ static std::string get(const std::string& url, const std::string& token, long* c
 }
 
 // Registra una cuenta pendiente en el log del robot.
-static void registrar_pendiente(const char* id, const char* nombre_cuenta, const char* email) {
-    char nombre[64];
-    strcpy(nombre, nombre_cuenta);
-
-    char comando[512];
-    sprintf(comando, "echo \"[robot] Pendiente #%s: %s <%s>\" | tee -a /tmp/robot.log", id, nombre, email);
-    system(comando);
+static void registrar_pendiente(const std::string& id, const std::string& nombre_cuenta, const std::string& email) {
+    // Se escribe directo al log: sin comandos del sistema ni copias a búferes fijos.
+    std::cout << "[robot] Pendiente #" << id << ": " << nombre_cuenta << " <" << email << ">" << std::endl;
 }
 
 static void ejecutar_ciclo(const std::string& backend, const std::string& token) {
@@ -77,7 +72,7 @@ static void ejecutar_ciclo(const std::string& backend, const std::string& token)
         std::string id = linea.substr(0, a);
         std::string nombre = linea.substr(a + 1, b - a - 1);
         std::string email = linea.substr(b + 1);
-        registrar_pendiente(id.c_str(), nombre.c_str(), email.c_str());
+        registrar_pendiente(id, nombre, email);
         total++;
     }
     std::cout << "[robot] Ciclo terminado. Cuentas pendientes: " << total << std::endl;
@@ -93,7 +88,11 @@ int main() {
     const char* token = getenv("WORKER_TOKEN");
     const char* intervalo_txt = getenv("WORKER_INTERVAL_SECONDS");
     std::string url_backend = backend ? backend : "http://backend:8000";
-    std::string token_worker = token ? token : "worker-token";
+    if (!token || !*token) {
+        std::cerr << "[robot] Falta la variable WORKER_TOKEN." << std::endl;
+        return 1;
+    }
+    std::string token_worker = token;
     int intervalo = intervalo_txt ? atoi(intervalo_txt) : 60;
     if (intervalo < 1) intervalo = 60;
 

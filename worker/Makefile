@@ -1,6 +1,7 @@
 CXX      ?= g++
-CXXFLAGS ?= -std=c++17 -O0 -g -fno-stack-protector
-LDFLAGS  ?= -no-pie
+# Se activan las protecciones del compilador contra errores de memoria.
+CXXFLAGS ?= -std=c++17 -O2 -Wall -Wextra -fstack-protector-strong -D_FORTIFY_SOURCE=2 -fPIE
+LDFLAGS  ?= -pie -Wl,-z,relro,-z,now
 LDLIBS   := -lcurl
 
 robot: src/robot.cpp

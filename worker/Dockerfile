@@ -6,4 +6,6 @@ WORKDIR /src
 COPY Makefile ./
 COPY src ./src
 RUN make
+RUN useradd --system --no-create-home robot
+USER robot
 CMD ["/src/robot"]
