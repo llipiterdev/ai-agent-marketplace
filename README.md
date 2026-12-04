@@ -120,7 +120,7 @@ El script excluye `.env`, `node_modules`, `dist`, `.git` y los compilados.
 
 ## Problemas comunes
 
-- **El puerto 8080, 8025 o 3306 está ocupado.** Cambie el puerto de la izquierda en la sección `ports` del servicio en `docker-compose.yml`.
+- **El puerto 8080 u 8025 está ocupado.** Cambie el puerto de la izquierda en la sección `ports` del servicio en `docker-compose.yml`.
 - **Cambié un `.sql` y no se refleja.** Los scripts de `database/init` solo corren al crear el volumen: `docker compose down -v`.
 - **El servicio `seed` falla.** Revise `docker compose logs seed`.
 

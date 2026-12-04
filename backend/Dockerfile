@@ -13,6 +13,10 @@ RUN pip install -r requirements.txt
 
 COPY . .
 
+# La aplicación no corre como root.
+RUN useradd --system --no-create-home appuser
+USER appuser
+
 WORKDIR /app/backend
 EXPOSE 8000
 

@@ -15,3 +15,7 @@ entregas/
 Thumbs.db
 .idea/
 .vscode/
+
+# Variables con secretos y restos de Windows
+.env
+*:Zone.Identifier

@@ -20,8 +20,8 @@ def parametros_db() -> dict:
     return {
         "host": os.environ.get("DB_HOST", "db"),
         "port": int(os.environ.get("DB_PORT", "3306")),
-        "user": os.environ.get("DB_USER", "root"),
-        "password": os.environ.get("MYSQL_ROOT_PASSWORD", "root"),
+        "user": os.environ["MYSQL_USER"],
+        "password": os.environ["MYSQL_PASSWORD"],
         "database": os.environ.get("MYSQL_DATABASE", "app"),
         "connection_timeout": 5,
     }
@@ -31,14 +31,16 @@ def cargar_configuracion() -> dict:
     caso = cargar_caso()
     url_externa = os.environ.get("EXTERNAL_API_BASE_URL", "").strip() or caso["api_externa"]["url_simulador"]
     return {
-        "SECRET_KEY": os.environ.get("SECRET_KEY", "plantilla-secreta"),
+        "SECRET_KEY": os.environ["SECRET_KEY"],
+        "MAX_CONTENT_LENGTH": 1024 * 1024,
         "SESSION_COOKIE_NAME": "sesion",
-        # El frontend revisa la cookie para saber si hay una sesión abierta.
-        "SESSION_COOKIE_HTTPONLY": False,
-        "PERMANENT_SESSION_LIFETIME": timedelta(days=30),
+        # La cookie no se puede leer desde JavaScript ni viaja en peticiones de otros sitios.
+        "SESSION_COOKIE_HTTPONLY": True,
+        "SESSION_COOKIE_SAMESITE": "Lax",
+        "PERMANENT_SESSION_LIFETIME": timedelta(hours=8),
         "CASO": caso,
         "DB": parametros_db(),
-        "WORKER_TOKEN": os.environ.get("WORKER_TOKEN", "worker-token"),
+        "WORKER_TOKEN": os.environ["WORKER_TOKEN"],
         "SMTP_HOST": os.environ.get("SMTP_HOST", "mailpit"),
         "SMTP_PORT": int(os.environ.get("SMTP_PORT", "1025")),
         "MAIL_FROM": os.environ.get("MAIL_FROM", f"no-responder@{caso['clave']}.test"),
